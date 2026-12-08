@@ -566,8 +566,8 @@
     S.teams.forEach((t) => {
       t.slots = t.slots || {}; t.trainees = t.trainees || {};
       Object.keys(t.slots).forEach((c) => { if (!S.byId[t.slots[c]] || !POS[c]) delete t.slots[c]; });
-      // A trainee only stays if the position still has a qualified person selected
-      Object.keys(t.trainees).forEach((c) => { if (!S.byId[t.trainees[c]] || !POS[c] || !t.slots[c]) delete t.trainees[c]; });
+      // Trainees can be placed with or without a qualified person in the same position
+      Object.keys(t.trainees).forEach((c) => { if (!S.byId[t.trainees[c]] || !POS[c]) delete t.trainees[c]; });
     });
     S.activeTeam = Math.min(S.activeTeam, S.teams.length - 1);
   }
@@ -1094,16 +1094,15 @@
       const p = cur && S.byId[cur];
       const og = (label, list, sel) => (list.length ? `<optgroup label="${esc(label)}">${list.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? "selected" : ""}>${prefersPos(x, pos.code) ? "★ " : ""}${esc(optLabel(x))}</option>`).join("")}</optgroup>` : "");
       const nAvail = c.q.filter((x) => x.id !== cur).length;
-      // Trainee select — only once a qualified person is chosen
+      // Trainee select — available whether or not a qualified person is chosen
       const curT = (team.trainees || {})[pos.code];
       const t = traineeCandidates(pos.code, team);
-      const traineeSel = p
-        ? `<select class="trainee-sel ${curT ? "has" : ""}" data-trainee="${pos.code}" aria-label="Trainee for ${esc(pos.title)}">
+      const tOnly = !p && curT && S.byId[curT];
+      const traineeSel = `<select class="trainee-sel ${curT ? "has" : ""}" data-trainee="${pos.code}" aria-label="Trainee for ${esc(pos.title)}">
              <option value="">${curT ? "— Remove trainee —" : t.total > 0 ? `+ Add trainee (${t.total} available)…` : "No trainees available"}</option>
              ${t.keep ? og("Current trainee", [t.keep], curT) : ""}${og("Task book + trained in", t.both, curT)}${og("Open task book", t.tb, curT)}${og("Trained in position", t.ca, curT)}${og("Preferred position (not yet qualified)", t.pf, curT)}
-           </select>`
-        : `<div class="trainee-ph">Trainee: pick qualified first</div>`;
-      const prefCls = p ? (prefersPos(p, pos.code) ? "pref-match" : "pref-other") : "";
+           </select>`;
+      const prefCls = p ? (prefersPos(p, pos.code) ? "pref-match" : "pref-other") : tOnly ? "trainee-only" : "";
       html += `<div class="ob ${p ? "filled" : ""} ${prefCls}" style="left:${b.x}px;top:${b.y}px;width:${BW}px;height:${BH}px">
         <div class="ob-head"><div class="ob-title">${esc(pos.title)}</div><div class="ob-code">${esc(pos.label)}</div></div>
         <select data-code="${pos.code}" aria-label="Select ${esc(pos.title)}">
@@ -1112,7 +1111,7 @@
         </select>
         <div class="avail ${nAvail ? "" : "none"}">${nAvail ? `${nAvail} more qualified available` : "No other qualified personnel available"}</div>
         ${traineeSel}
-        <div class="ob-foot" title="${p ? esc(p.name + " — " + footText(p) + " — " + prefFoot(p, pos.code)) : ""}">${p ? `${prefersPos(p, pos.code) ? "★ " : ""}<b>${esc(p.name)}</b> · ${esc(footText(p))}` : "Unfilled"}</div>
+        <div class="ob-foot" title="${p ? esc(p.name + " — " + footText(p) + " — " + prefFoot(p, pos.code)) : ""}">${p ? `${prefersPos(p, pos.code) ? "★ " : ""}<b>${esc(p.name)}</b> · ${esc(footText(p))}` : tOnly ? "Trainee only — no qualified person" : "Unfilled"}</div>
       </div>`;
     });
     org.innerHTML = html;
@@ -1120,7 +1119,7 @@
     org.querySelectorAll("select[data-code]").forEach((sel) => (sel.onchange = () => {
       const code = sel.dataset.code;
       if (sel.value) team.slots[code] = sel.value;
-      else { delete team.slots[code]; delete team.trainees[code]; }   // no qualified person → trainee comes off too
+      else delete team.slots[code];                                    // trainee (if any) stays in place
       saveTeams();
       renderAll();
     }));
@@ -1152,12 +1151,13 @@
     s += `<g transform="translate(${pad},${head})">` + linksSvgInner();
     POSITIONS.forEach((pos) => {
       const b = box(pos.code), p = team.slots[pos.code] && S.byId[team.slots[pos.code]];
-      const pc = p ? (prefersPos(p, pos.code) ? PREF_COLOR.match : PREF_COLOR.other) : "#55534e";
-      s += `<rect x="${b.x}" y="${b.y}" width="${BW}" height="${BH}" rx="6" fill="#fff" stroke="${p ? pc : "#1d1d1b"}" stroke-width="${p ? 2 : 1.5}"/>`;
+      const tpx = (team.trainees || {})[pos.code] && S.byId[team.trainees[pos.code]];
+      const pc = p ? (prefersPos(p, pos.code) ? PREF_COLOR.match : PREF_COLOR.other) : tpx ? PREF_COLOR.trainee : "#55534e";
+      s += `<rect x="${b.x}" y="${b.y}" width="${BW}" height="${BH}" rx="6" fill="#fff" stroke="${p || tpx ? pc : "#1d1d1b"}" stroke-width="${p || tpx ? 2 : 1.5}"/>`;
       s += T(b.cx, b.y + 20, pos.title, { size: 12.5, anchor: "middle", fill: "#0b0b0b", weight: 650, deco: "underline" });
       s += T(b.cx, b.y + 36, pos.label, { size: 11, anchor: "middle", fill: "#52514e" });
       s += p ? T(b.cx, b.y + 68, (prefersPos(p, pos.code) ? "★ " : "") + clip(p.name, 26), { size: 15, anchor: "middle", fill: "#0b0b0b", weight: 700 })
-             : T(b.cx, b.y + 68, "Unfilled", { size: 13, anchor: "middle", fill: "#a12a2a", weight: 600 });
+             : T(b.cx, b.y + 68, tpx ? "No qualified person" : "Unfilled", { size: 13, anchor: "middle", fill: "#a12a2a", weight: 600 });
       if (p && p.restrictions) s += T(b.cx, b.y + 86, clip("Restriction: " + p.restrictions, 34), { size: 10.5, anchor: "middle", fill: "#8a1c1c" });
       const tp = (team.trainees || {})[pos.code] && S.byId[team.trainees[pos.code]];
       if (tp) {
@@ -1166,7 +1166,7 @@
         s += T(b.cx, b.y + 121, clip(tp.name + " · " + availText(tp), 36), { size: 11.5, anchor: "middle", fill: "#1d1d1b", weight: 600 });
       }
       s += `<path d="M${b.x},${b.y + BH - 26}h${BW}v20q0,6 -6,6h${-(BW - 12)}q-6,0 -6,-6z" fill="${pc}"/>`;
-      s += T(b.cx, b.y + BH - 9, p ? clip(footText(p), 34) : "", { size: 11, anchor: "middle", fill: "#fff" });
+      s += T(b.cx, b.y + BH - 9, p ? clip(footText(p), 34) : tpx ? "Trainee only" : "", { size: 11, anchor: "middle", fill: "#fff" });
     });
     // Legend
     const ly = H - 18;

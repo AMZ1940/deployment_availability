@@ -141,6 +141,8 @@ table.gap{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeri
 .ob.pref-match{border-color:#157a55;border-width:2px}
 .ob.pref-match .ob-foot{background:#157a55}
 .ob.pref-other{border-color:#1c5cab;border-width:2px}
+.ob.trainee-only{border-color:#5b4bc4;border-width:2px}
+.ob.trainee-only .ob-foot{background:#5b4bc4}
 .ob .trainee-sel{border-color:#5b4bc4}
 .org-legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:12.5px;color:var(--ink-2);margin:0 0 10px}
 .org-legend span{display:inline-flex;align-items:center;gap:6px}
